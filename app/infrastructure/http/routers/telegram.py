@@ -4,8 +4,8 @@ import logging
 
 from app.infrastructure.config.settings import settings
 from app.presentation.telegram.handlers import process_update
-# Імпортуємо з аліасом, щоб виключити будь-які конфлікти назв
 from app.infrastructure.telegram.client import set_webhook as tg_api_set_webhook
+
 
 log = logging.getLogger(__name__)
 router = APIRouter()

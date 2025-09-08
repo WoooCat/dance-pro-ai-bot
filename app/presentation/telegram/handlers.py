@@ -42,12 +42,13 @@ from app.infrastructure.db.repositories.enrollments_repo import (
 # ---------- БД: слоти (для відображення списку "Мої заняття") ----------
 from app.infrastructure.db.repositories.slots_repo import (
     get_slots_map_by_ext_id,  # лишаємо для рендера карток "Мої заняття"
-    # get_slot_by_ext_id,     # більше не потрібно
-    # find_move_targets,      # більше не потрібно — підбираємо за даними із Sheets
 )
 
 from app.data.studio_content import get_content
 from app.infrastructure.config.settings import settings
+
+# ---------- AI: вільний текст ----------
+from app.presentation.telegram.ai_text_handler import handle_free_text  # NEW
 
 log = logging.getLogger(__name__)
 
@@ -281,6 +282,18 @@ async def process_update(update: dict):
             dat["phone"] = text.strip()
             SESS[chat]["step"] = LeadStep.confirm
             await _lead_confirm(chat)
+            return
+
+        # --------- AI Fallback для вільного тексту ---------
+        # Якщо НЕ в середині кроку, де очікуються кнопки/контакт,
+        # і це не команда/меню — передаємо текст у AI-рівень.
+        if fsm_get(chat)["step"] == LeadStep.idle and text and not text.startswith("/"):
+            await handle_free_text(chat_id=chat, text=text)
+            return
+
+        # Якщо користувач друкує текст у кроках, де очікуються кнопки — нагадаємо про формат
+        if fsm_get(chat)["step"] in (LeadStep.style, LeadStep.branch, LeadStep.teacher, LeadStep.slot):
+            await send_message(chat, "Будь ласка, оберіть варіант кнопкою нижче 🙏")
             return
 
     # ---------- callback-кнопки ----------

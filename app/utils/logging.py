@@ -1,6 +1,7 @@
-
-import logging, sys
+import logging
+import sys
 from . import __name__ as _
+
 
 def setup_logging():
     logging.basicConfig(

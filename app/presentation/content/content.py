@@ -1,7 +1,9 @@
+import json
+import pathlib
 
-import json, pathlib
 
 CONTENT_PATH = pathlib.Path(__file__).resolve().parents[1] / "data" / "studio_content.json"
+
 
 def get_content():
     try:

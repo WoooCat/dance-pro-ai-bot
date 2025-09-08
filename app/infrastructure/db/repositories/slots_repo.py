@@ -30,12 +30,12 @@ class SlotsRepo:
     # ---------- READ ----------
 
     async def list_slots(
-        self,
-        limit: int = 100,
-        offset: int = 0,
-        branch: Optional[str] = None,
-        style: Optional[str] = None,
-        level: Optional[str] = None,
+            self,
+            limit: int = 100,
+            offset: int = 0,
+            branch: Optional[str] = None,
+            style: Optional[str] = None,
+            level: Optional[str] = None,
     ) -> List[ScheduleSlot]:
         """
         Повертає слоти з опційними фільтрами branch/style/level,
@@ -80,11 +80,11 @@ class SlotsRepo:
         async with self._session_factory() as session:  # type: AsyncSession
             q = (
                 select(ScheduleSlot)
-                .where(ScheduleSlot.style == base_slot.style)
-                .where(ScheduleSlot.level == base_slot.level)
-                .where(ScheduleSlot.branch == base_slot.branch)
-                .where(ScheduleSlot.ext_id != base_slot.ext_id)  # щоб не повертати поточний
-                .order_by(ScheduleSlot.date.asc(), ScheduleSlot.time.asc())
+                    .where(ScheduleSlot.style == base_slot.style)
+                    .where(ScheduleSlot.level == base_slot.level)
+                    .where(ScheduleSlot.branch == base_slot.branch)
+                    .where(ScheduleSlot.ext_id != base_slot.ext_id)  # щоб не повертати поточний
+                    .order_by(ScheduleSlot.date.asc(), ScheduleSlot.time.asc())
             )
             res = await session.execute(q)
             rows = list(res.scalars())
@@ -172,23 +172,28 @@ class SlotsRepo:
 
 _default = SlotsRepo(session_factory=AsyncSessionLocal)
 
+
 async def list_slots(
-    limit: int = 100,
-    offset: int = 0,
-    branch: Optional[str] = None,
-    style: Optional[str] = None,
-    level: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+        branch: Optional[str] = None,
+        style: Optional[str] = None,
+        level: Optional[str] = None,
 ) -> List[ScheduleSlot]:
     return await _default.list_slots(limit, offset, branch, style, level)
+
 
 async def get_slots_map_by_ext_id():
     return await _default.get_slots_map_by_ext_id()
 
+
 async def get_slot_by_ext_id(ext_id: str):
     return await _default.get_slot_by_ext_id(ext_id)
 
+
 async def find_move_targets(base_slot: ScheduleSlot, max_items: int = 20):
     return await _default.find_move_targets(base_slot, max_items)
+
 
 async def upsert_slots(rows: List[dict]) -> int:
     """Процедурна обгортка, яку імпортує sheets_sync."""

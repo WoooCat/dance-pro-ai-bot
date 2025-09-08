@@ -1,9 +1,8 @@
-# app/presentation/content/ai_router.py
-
 import logging
 from typing import Tuple, List, Optional, Dict, Set  # CHANGED
 from app.infrastructure.config.settings import settings
 from app.infrastructure.sheets.client import get_schedule_from_sheets
+
 
 log = logging.getLogger(__name__)
 

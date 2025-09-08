@@ -2,7 +2,6 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.infrastructure.config.settings import settings
-# from app.routers import health as r_health, telegram as r_tg, payments as r_pay, sendpulse as r_sp
 from app.infrastructure.http.routers import health as r_health, telegram as r_tg, payments as r_pay, sendpulse as r_sp, ops as r_ops
 from app.application.use_cases.scheduler import start_scheduler
 from app.utils.logging import setup_logging

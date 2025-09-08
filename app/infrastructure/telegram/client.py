@@ -7,6 +7,7 @@ import httpx
 
 from app.infrastructure.config.settings import settings
 
+
 log = logging.getLogger(__name__)
 BASE_URL = "https://api.telegram.org"
 

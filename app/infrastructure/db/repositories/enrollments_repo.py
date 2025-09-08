@@ -1,4 +1,3 @@
-
 import logging
 from typing import Optional, List
 from sqlalchemy import select
@@ -65,14 +64,15 @@ class EnrollmentsRepo:
             res = await session.execute(q)
             return list(res.scalars())
 
-    async def list_by_chat(self, chat_id: int | str, include_canceled: bool = False, limit: int = 100, only_active: bool = True) -> List[Enrollment]:
+    async def list_by_chat(self, chat_id: int | str, include_canceled: bool = False, limit: int = 100,
+                           only_active: bool = True) -> List[Enrollment]:
         chat_id_int = self._normalize_chat_id(chat_id)
         async with self._session_factory() as session:
             q = (
                 select(Enrollment)
-                .where(Enrollment.chat_id == chat_id_int)
-                .order_by(Enrollment.created_at.desc())
-                .limit(limit)
+                    .where(Enrollment.chat_id == chat_id_int)
+                    .order_by(Enrollment.created_at.desc())
+                    .limit(limit)
             )
             if only_active:
                 q = q.where(Enrollment.status.in_([EnrollmentStatus.PENDING, EnrollmentStatus.CONFIRMED]))
@@ -96,7 +96,8 @@ class EnrollmentsRepo:
             log.info("enrollments.canceled", extra={"id": enrollment_id, "slot": old_ext, "chat": obj.chat_id})
             return old_ext
 
-    async def change_slot(self, enrollment_id: int, new_ext_id: str, by_chat_id: Optional[int | str] = None) -> Optional[str]:
+    async def change_slot(self, enrollment_id: int, new_ext_id: str, by_chat_id: Optional[int | str] = None) -> \
+    Optional[str]:
         async with self._session_factory() as session:
             obj = await session.get(Enrollment, enrollment_id)
             if not obj:
@@ -115,23 +116,30 @@ class EnrollmentsRepo:
 # NEW: default instance and function wrappers for backward compatibility
 _default = EnrollmentsRepo(session_factory=AsyncSessionLocal)
 
+
 async def create_pending(chat_id: int, slot_ext_id: str, note: str = "") -> int:  # CHANGED
     return await _default.create_pending(chat_id, slot_ext_id, note)
+
 
 async def get_enrollment(enrollment_id: int) -> Optional[Enrollment]:
     return await _default.get_enrollment(enrollment_id)
 
+
 async def set_status(enrollment_id: int, status: EnrollmentStatus) -> bool:
     return await _default.set_status(enrollment_id, status)
+
 
 async def list_enrollments(status: Optional[str] = None, limit: int = 50) -> List[Enrollment]:
     return await _default.list_enrollments(status, limit)
 
+
 async def list_by_chat(chat_id: int, include_canceled: bool = False, limit: int = 100) -> List[Enrollment]:  # CHANGED
     return await _default.list_by_chat(chat_id, include_canceled, limit, only_active=True)
 
+
 async def cancel_enrollment(enrollment_id: int, by_chat_id: Optional[int] = None) -> Optional[str]:
     return await _default.cancel_enrollment(enrollment_id, by_chat_id)
+
 
 async def change_slot(enrollment_id: int, new_ext_id: str, by_chat_id: Optional[int] = None) -> Optional[str]:
     return await _default.change_slot(enrollment_id, new_ext_id, by_chat_id)
