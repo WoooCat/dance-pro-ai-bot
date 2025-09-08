@@ -1,0 +1,40 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: dancebot-api
+    env_file: .env
+    environment:
+      # гарантуємо, що бек підключається до сервісу db в compose
+      POSTGRES_HOST: db
+      # статичний шлях ключа всередині контейнера
+      GOOGLE_APPLICATION_CREDENTIALS: /app/credentials/service_account.json
+      # опційно: автостворення таблиць на старті (без Alembic)
+      AUTO_CREATE_DB: ${AUTO_CREATE_DB:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    volumes:
+      # <<< ПОКЛАДІТЬ свій JSON-ключ сервіс-акаунта поруч із compose >>>
+      - ./credentials/service_account.json:/app/credentials/service_account.json:ro
+      # (опційно) контент студії, якщо файл є в репо
+      - ./app/data/studio_content.json:/app/data/studio_content.json:ro
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    container_name: dancebot-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dancebot}
+      POSTGRES_USER: ${POSTGRES_USER:-bot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-botpass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
