@@ -1,16 +1,15 @@
-# app/presentation/telegram/handlers.py
-
 import logging
 import re
 from enum import Enum, auto
 from typing import Dict, List
 
+
 # ---------- TG клієнт ----------
 from app.infrastructure.telegram.client import (
     send_message,
-    answer_callback_query,  # для тостів у callback (може знадобитись)
+    answer_callback_query,
     ikb_my_lessons,
-    ikb_move_targets,       # клавіатура для перенесення
+    ikb_move_targets,
 )
 
 # ---------- Розклад/рендер ----------
@@ -26,7 +25,7 @@ from app.infrastructure.sheets.client import (
     confirm_hold,
     read_enrollments,
     append_lead_to_sheets,
-    get_schedule_from_sheets,   # NEW: беремо розклад напряму з Sheets для підбору альтернатив
+    get_schedule_from_sheets,
 )
 
 # ---------- БД: репозиторій записів ----------
@@ -39,9 +38,9 @@ from app.infrastructure.db.repositories.enrollments_repo import (
     get_enrollment,
 )
 
-# ---------- БД: слоти (для відображення списку "Мої заняття") ----------
+# ---------- БД: слоти ----------
 from app.infrastructure.db.repositories.slots_repo import (
-    get_slots_map_by_ext_id,  # лишаємо для рендера карток "Мої заняття"
+    get_slots_map_by_ext_id,
 )
 
 from app.data.studio_content import get_content
@@ -114,10 +113,6 @@ def _free_places(row: dict) -> int:
 
 
 def find_move_alternatives(slot_ext_id: str) -> list[dict]:
-    """
-    Повертає альтернативи для переносу в тій самій категорії (style+level+branch),
-    ігноруючи teacher, якщо у поточному слоті він порожній/відсутній.
-    """
     schedule = get_schedule_from_sheets()
     cur = next((r for r in schedule if str(r.get("ext_id")) == str(slot_ext_id)), None)
     if not cur:
@@ -126,7 +121,7 @@ def find_move_alternatives(slot_ext_id: str) -> list[dict]:
     style = _norm(cur.get("style"))
     level = _norm(cur.get("level"))
     branch = _norm(cur.get("branch"))
-    teacher_cur = _norm(cur.get("teacher"))  # може бути пусто; у твоєму schedule колонки може не бути
+    teacher_cur = _norm(cur.get("teacher"))
 
     alts = []
     for row in schedule:
@@ -138,14 +133,12 @@ def find_move_alternatives(slot_ext_id: str) -> list[dict]:
             continue
         if _norm(row.get("branch")) != branch:
             continue
-        # Якщо у поточному слоті вказано викладача — фільтруємо і за викладачем
         if teacher_cur and _norm(row.get("teacher")) != teacher_cur:
             continue
         if _free_places(row) <= 0:
             continue
         alts.append(row)
 
-    # Сортуємо ISO-датою/часом (у тебе саме такі формати у schedule)
     alts.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("time") or ""), str(r.get("ext_id") or "")))
     return alts
 
@@ -159,6 +152,7 @@ async def process_update(update: dict):
         text = msg.get("text", "") or ""
 
         if text in ("/start", "Меню", "Головне меню"):
+            fм_reset(chat) if False else None  # keep linter calm; real call below
             fsm_reset(chat)
             await send_message(chat, "Вітаю в DancePro! Оберіть розділ 👇", reply_markup=main_menu_markup())
             return
@@ -202,7 +196,7 @@ async def process_update(update: dict):
             return
 
         if text in ("🗓️ Мої заняття", "Мої заняття"):
-            enrolls = await list_by_chat(chat)  # активні: pending+confirmed
+            enrolls = await list_by_chat(chat)
             slots_map = await get_slots_map_by_ext_id()
             view: List[dict] = []
             for e in enrolls:
@@ -255,7 +249,6 @@ async def process_update(update: dict):
                 await send_message(chat, "Будь ласка, цифрами. Скільки років?")
                 return
             dat["age"] = text
-            # вибір стилю
             facets = list_schedule_facets(
                 settings.google_application_credentials,
                 settings.google_sheets_spreadsheet_id,
@@ -284,14 +277,11 @@ async def process_update(update: dict):
             await _lead_confirm(chat)
             return
 
-        # --------- AI Fallback для вільного тексту ---------
-        # Якщо НЕ в середині кроку, де очікуються кнопки/контакт,
-        # і це не команда/меню — передаємо текст у AI-рівень.
+        # --------- AI/Script: вільний текст, якщо не в середині кроку з кнопками ---------
         if fsm_get(chat)["step"] == LeadStep.idle and text and not text.startswith("/"):
             await handle_free_text(chat_id=chat, text=text)
             return
 
-        # Якщо користувач друкує текст у кроках, де очікуються кнопки — нагадаємо про формат
         if fsm_get(chat)["step"] in (LeadStep.style, LeadStep.branch, LeadStep.teacher, LeadStep.slot):
             await send_message(chat, "Будь ласка, оберіть варіант кнопкою нижче 🙏")
             return
@@ -302,7 +292,6 @@ async def process_update(update: dict):
         chat = cq["message"]["chat"]["id"]
         data = cq.get("data", "")
 
-        # ---- РОЗКЛАД (фільтри) ----
         if data == "sch_all":
             msg, rows = render_schedule()
             await send_message(
@@ -339,7 +328,6 @@ async def process_update(update: dict):
             )
             return
 
-        # ---- ЗАПИС (клік по слоту зі списку) ----
         if data.startswith("slot:"):
             data = data.replace("slot:", "enroll:")
 
@@ -368,7 +356,6 @@ async def process_update(update: dict):
             await send_message(chat, f"Додано до листа очікування для слоту {slot_id} (стаб).")
             return
 
-        # ---- Анкета: стиль/філія/викладач/слот/підтвердження ----
         st = fsm_get(chat)["step"]
         dat = fsm_get(chat)["data"]
 
@@ -429,7 +416,6 @@ async def process_update(update: dict):
             await send_message(chat, "Залиште номер телефону для підтвердження (або натисніть кнопку):", reply_markup=rm)
             return
 
-        # ---- МОЇ ЗАНЯТТЯ: скасувати ----
         if data.startswith("cancel:"):
             eid = int(data.split(":", 1)[1])
             old_ext = await cancel_enrollment(eid, by_chat_id=chat)
@@ -449,7 +435,6 @@ async def process_update(update: dict):
             await process_update({"message": {"chat": {"id": chat}, "text": "🗓️ Мої заняття"}})
             return
 
-        # ---- МОЇ ЗАНЯТТЯ: обрати перенесення (показати варіанти) ----
         if data.startswith("move:"):
             eid = int(data.split(":", 1)[1])
             e = await get_enrollment(eid)
@@ -457,7 +442,6 @@ async def process_update(update: dict):
                 await send_message(chat, "Запис не знайдено.")
                 return
 
-            # Альтернативи шукаємо прямо в аркуші schedule
             alts = find_move_alternatives(e.slot_ext_id)
             options = [{
                 "ext_id": r.get("ext_id"),
@@ -472,7 +456,6 @@ async def process_update(update: dict):
             await send_message(chat, "Оберіть новий слот:", reply_markup=ikb_move_targets(eid, options))
             return
 
-        # ---- МОЇ ЗАНЯТТЯ: підтвердити перенесення ----
         if data.startswith("move_to:"):
             _, eid_str, new_ext = data.split(":", 2)
             eid = int(eid_str)
@@ -481,7 +464,6 @@ async def process_update(update: dict):
                 await send_message(chat, "Запис не знайдено.")
                 return
 
-            # 1) спробувати забронювати новий слот (hold)
             ok = try_place_hold(
                 settings.google_application_credentials,
                 settings.google_sheets_spreadsheet_id,
@@ -494,13 +476,11 @@ async def process_update(update: dict):
                 await send_message(chat, "На жаль, новий слот уже заповнений. Спробуйте інший.")
                 return
 
-            # 2) поміняти ext_id у записі (у БД)
             old_ext = await change_slot(eid, new_ext, by_chat_id=chat)
             if not old_ext:
                 await send_message(chat, "Не вдалося оновити запис.")
                 return
 
-            # 3) звільнити hold у старому слоті
             try:
                 release_hold(
                     settings.google_application_credentials,
@@ -515,12 +495,10 @@ async def process_update(update: dict):
             await process_update({"message": {"chat": {"id": chat}, "text": "🗓️ Мої заняття"}})
             return
 
-        # ---- МОЇ ЗАНЯТТЯ: назад до списку ----
         if data == "back:my_lessons":
             await process_update({"message": {"chat": {"id": chat}, "text": "🗓️ Мої заняття"}})
             return
 
-        # ---- Підтвердження заявки в анкеті ----
         if data.startswith("lead_confirm:") and fsm_get(chat)["step"] == LeadStep.confirm:
             action = data.split(":", 1)[1]
             if action == "ok":
@@ -532,15 +510,17 @@ async def process_update(update: dict):
                     settings.sheet_tab_leads,
                     dat,
                 )
-                # дублюємо hold, якщо ще не робили
-                try_place_hold(
-                    settings.google_application_credentials,
-                    settings.google_sheets_spreadsheet_id,
-                    settings.sheet_tab_schedule,
-                    settings.sheet_tab_enrollments,
-                    dat.get("slot_ext_id", ""),
-                    chat,
-                )
+                try:
+                    try_place_hold(
+                        settings.google_application_credentials,
+                        settings.google_sheets_spreadsheet_id,
+                        settings.sheet_tab_schedule,
+                        settings.sheet_tab_enrollments,
+                        dat.get("slot_ext_id", ""),
+                        chat,
+                    )
+                except Exception:
+                    pass
                 fsm_reset(chat)
                 await send_message(
                     chat, "✅ Заявку на пробне прийнято! Менеджер звʼяжеться з вами найближчим часом.", reply_markup=main_menu_markup()

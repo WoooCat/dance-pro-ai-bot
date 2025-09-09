@@ -1,4 +1,3 @@
-# app/infrastructure/ai/stub_ai_service.py
 from __future__ import annotations
 import logging
 import re
@@ -17,12 +16,6 @@ log = logging.getLogger(__name__)
 
 
 class StubAIService(AIChatPort):
-    """
-    Deterministic rule-based stub for AI replies.
-    - Multi-lingual keywords (uk/ru) + styles.
-    - Returns declarative actions Presentation can map to existing flows.
-    """
-
     STYLES = ("bachata", "kizomba", "salsa", "high heels", "bachata sensual")
     LEVELS = ("open", "beginner", "intermediate", "advanced")
     BRANCHES = ("поділ", "podil", "золоті", "zoloti", "kyiv")
@@ -63,13 +56,13 @@ class StubAIService(AIChatPort):
         return bool(re.search(r"\b(події|івенти|вечірк|party|івент)\b", text, re.I))
 
     def _is_reschedule(self, text: str) -> bool:
-        return bool(re.search(r"\b(перенес(ти|ти)?|move|resched)\w*\b", text, re.I))
+        return bool(re.search(r"\b(перенес(ти)?|move|resched)\w*\b", text, re.I))
 
     def _is_cancel(self, text: str) -> bool:
         return bool(re.search(r"\b(скасув(ати)?|відмін(ити)?|cancel)\b", text, re.I))
 
     def _is_trial(self, text: str) -> bool:
-        return bool(re.search(r"\b(пробн(е|ий)|trial|записатис[я|ь])\b", text, re.I))
+        return bool(re.search(r"\b(пробн(е|ий)|trial|записатис[яь])\b", text, re.I))
 
     def _is_schedule(self, text: str) -> bool:
         return bool(re.search(r"\b(розклад|schedule|коли|сьогодні|завтра)\b", text, re.I))
@@ -81,12 +74,11 @@ class StubAIService(AIChatPort):
         txt = request.text.strip()
         ents = self._extract_entities(txt)
 
-        # Intent classification (priority order)
         if self._is_reschedule(txt):
             return AIChatDecision(
                 intent=AIIntent.RESCHEDULE,
                 entities=ents,
-                response_text="Хочеш перенести заняття. Ось доступні альтернативи за твоїми вподобаннями 👇",
+                response_text="Хочеш перенести заняття. Ось альтернативи 👇",
                 actions=[AIAction("SHOW_ALTERNATIVES", {e.name: e.value for e in ents})],
             )
         if self._is_cancel(txt):
@@ -146,7 +138,6 @@ class StubAIService(AIChatPort):
                 actions=[AIAction("SHOW_MANAGER", {})],
             )
 
-        # Default fallback
         return AIChatDecision(
             intent=AIIntent.UNKNOWN,
             entities=ents,

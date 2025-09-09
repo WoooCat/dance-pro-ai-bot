@@ -1,7 +1,7 @@
-
 from pydantic_settings import BaseSettings
 from pydantic import Field
 from typing import List
+
 
 class Settings(BaseSettings):
     app_env: str = Field(default="dev")
@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     sheet_tab_enrollments: str = "enrollments"
     sheet_tab_leads: str = "leads"
     sheet_tab_events: str = "events"
+
+    # local xlsx script
+    script_xlsx_path: str = "app/data/script.xlsx"
+    script_sheet_candidates: list[str] = ["script", "Скрипт", "скрипт", "Лист1"]
 
     class Config:
         env_file = ".env"

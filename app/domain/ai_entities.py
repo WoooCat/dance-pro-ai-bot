@@ -1,4 +1,3 @@
-# app/domain/ai_entities.py
 from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -30,13 +29,11 @@ class AIChatRequest:
     chat_id: int
     text: str
     language: Optional[str] = "uk"
-    # Optional user context for better routing (extensible)
     profile: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class AIAction:
-    """Declarative action that Presentation maps to concrete UI / use-cases."""
     type: str
     params: Dict[str, str] = field(default_factory=dict)
 
